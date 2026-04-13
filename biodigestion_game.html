@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Juego: Biodigestión Anaeróbica</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #f0f4f0; color: #1a2e1a; min-height: 100vh; }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* INTRO */
+  #intro { background: linear-gradient(135deg, #1b4332 0%, #2d6a4f 50%, #40916c 100%); min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem; color: white; text-align: center; }
+  #intro h1 { font-size: 2.2rem; margin-bottom: 0.5rem; }
+  #intro .subtitle { font-size: 1.1rem; opacity: 0.85; margin-bottom: 2rem; }
+  .intro-card { background: rgba(255,255,255,0.12); border-radius: 16px; padding: 1.5rem; max-width: 700px; width: 100%; margin-bottom: 1.5rem; text-align: left; }
+  .intro-card h2 { font-size: 1.2rem; margin-bottom: 1rem; color: #b7e4c7; }
+  .intro-card p { font-size: 0.95rem; line-height: 1.7; opacity: 0.9; margin-bottom: 0.8rem; }
+  .fases { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.8rem; margin-top: 1rem; }
+  .fase { background: rgba(255,255,255,0.15); border-radius: 10px; padding: 0.8rem; }
+  .fase .num { font-size: 1.5rem; font-weight: 700; color: #74c69d; }
+  .fase .name { font-size: 0.85rem; font-weight: 600; }
+  .fase .desc { font-size: 0.78rem; opacity: 0.8; margin-top: 0.3rem; }
+  .video-wrap { background: rgba(0,0,0,0.3); border-radius: 12px; overflow: hidden; max-width: 700px; width: 100%; margin-bottom: 1.5rem; }
+  .video-wrap iframe { width: 100%; height: 360px; border: none; display: block; }
+  .btn-start { background: #52b788; color: white; border: none; padding: 1rem 3rem; font-size: 1.1rem; border-radius: 50px; cursor: pointer; font-weight: 600; transition: all 0.2s; }
+  .btn-start:hover { background: #74c69d; transform: scale(1.03); }
+
+  /* GAME */
+  #game { min-height: 100vh; padding: 1.5rem; max-width: 750px; margin: 0 auto; }
+  .progress-bar-wrap { background: #d8f3dc; border-radius: 10px; height: 10px; margin-bottom: 0.5rem; }
+  .progress-bar { background: #2d6a4f; height: 10px; border-radius: 10px; transition: width 0.4s; }
+  .progress-label { font-size: 0.85rem; color: #40916c; margin-bottom: 1.5rem; text-align: right; }
+  .question-card { background: white; border-radius: 16px; padding: 1.8rem; box-shadow: 0 4px 20px rgba(0,0,0,0.08); margin-bottom: 1rem; }
+  .q-number { font-size: 0.8rem; color: #74c69d; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.5rem; }
+  .q-text { font-size: 1.1rem; font-weight: 600; color: #1b4332; line-height: 1.5; margin-bottom: 1.5rem; }
+  .options { display: flex; flex-direction: column; gap: 0.7rem; }
+  .option { background: #f8fdf8; border: 2px solid #d8f3dc; border-radius: 10px; padding: 0.9rem 1rem; cursor: pointer; font-size: 0.95rem; transition: all 0.2s; text-align: left; }
+  .option:hover:not(.disabled) { border-color: #52b788; background: #edf7f0; }
+  .option.correct { background: #d8f3dc; border-color: #40916c; color: #1b4332; }
+  .option.wrong { background: #ffe0e0; border-color: #c0392b; color: #7b0000; }
+  .option.disabled { cursor: default; }
+  .feedback { border-radius: 10px; padding: 1rem 1.2rem; font-size: 0.9rem; line-height: 1.6; margin-top: 1rem; display: none; }
+  .feedback.correct { background: #d8f3dc; color: #1b4332; border-left: 4px solid #40916c; }
+  .feedback.wrong { background: #ffe5e5; color: #7b0000; border-left: 4px solid #c0392b; }
+  .btn-next { background: #2d6a4f; color: white; border: none; padding: 0.8rem 2rem; font-size: 1rem; border-radius: 50px; cursor: pointer; margin-top: 1rem; display: none; font-weight: 600; }
+  .btn-next:hover { background: #40916c; }
+  .score-bar { display: flex; align-items: center; gap: 1rem; background: white; border-radius: 12px; padding: 0.8rem 1.2rem; margin-bottom: 1rem; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+  .score-val { font-size: 1rem; font-weight: 700; color: #2d6a4f; }
+
+  /* RESULTS */
+  #results { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem; text-align: center; background: linear-gradient(135deg, #1b4332, #2d6a4f); color: white; }
+  .result-circle { width: 140px; height: 140px; border-radius: 50%; background: rgba(255,255,255,0.15); display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0 auto 1.5rem; border: 4px solid #74c69d; }
+  .result-circle .big { font-size: 2.5rem; font-weight: 700; }
+  .result-circle .small { font-size: 0.9rem; opacity: 0.8; }
+  #results h2 { font-size: 1.6rem; margin-bottom: 0.5rem; }
+  #results .msg { opacity: 0.85; margin-bottom: 2rem; font-size: 1rem; max-width: 500px; }
+  .result-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; max-width: 500px; margin: 0 auto 2rem; }
+  .result-stat { background: rgba(255,255,255,0.12); border-radius: 12px; padding: 1rem; }
+  .result-stat .val { font-size: 1.8rem; font-weight: 700; color: #b7e4c7; }
+  .result-stat .lbl { font-size: 0.8rem; opacity: 0.8; margin-top: 0.3rem; }
+  .btn-retry { background: #52b788; color: white; border: none; padding: 0.9rem 2.5rem; font-size: 1rem; border-radius: 50px; cursor: pointer; font-weight: 600; margin: 0.5rem; }
+  .btn-retry:hover { background: #74c69d; }
+
+  @media (max-width: 480px) {
+    #intro h1 { font-size: 1.6rem; }
+    .fases { grid-template-columns: 1fr; }
+    .video-wrap iframe { height: 220px; }
+    .result-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<!-- INTRO -->
+<div id="intro" class="screen active">
+  <h1>🌿 Biodigestión Anaeróbica</h1>
+  <p class="subtitle">Aprende sobre el manejo sostenible de residuos agropecuarios</p>
+
+  <div class="intro-card">
+    <h2>¿Qué es la biodigestión anaeróbica?</h2>
+    <p>Es un proceso microbiológico que transforma materia orgánica en <strong>biogás</strong> y <strong>digestato</strong> en ausencia de oxígeno. Es una tecnología clave para el manejo sostenible de residuos agropecuarios.</p>
+    <p>El biogás producido (50–70% metano) puede usarse para cocción, calefacción o generación de energía eléctrica. El digestato es un valioso biofertilizante rico en nitrógeno, fósforo y potasio.</p>
+    <div class="fases">
+      <div class="fase"><div class="num">1</div><div class="name">Hidrólisis</div><div class="desc">Descomposición de moléculas complejas en compuestos simples</div></div>
+      <div class="fase"><div class="num">2</div><div class="name">Acidogénesis</div><div class="desc">Producción de ácidos grasos volátiles y otros compuestos</div></div>
+      <div class="fase"><div class="num">3</div><div class="name">Acetogénesis</div><div class="desc">Conversión a acetato, hidrógeno y CO₂</div></div>
+      <div class="fase"><div class="num">4</div><div class="name">Metanogénesis</div><div class="desc">Producción final de metano (CH₄) por arqueas metanogénicas</div></div>
+    </div>
+  </div>
+
+  <div class="video-wrap">
+    <iframe src="https://www.youtube.com/embed/VE7V09pKhRQ" title="Biodigestión Anaeróbica" allowfullscreen></iframe>
+  </div>
+
+  <button class="btn-start" onclick="startGame()">Comenzar el juego (15 preguntas) →</button>
+</div>
+
+<!-- GAME -->
+<div id="game" class="screen">
+  <div class="score-bar">
+    <div style="flex:1">
+      <div class="progress-bar-wrap"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="progress-label" id="progressLabel">Pregunta 1 de 15</div>
+    </div>
+    <div class="score-val" id="scoreDisplay">Puntos: 0</div>
+  </div>
+  <div class="question-card">
+    <div class="q-number" id="qNumber">Pregunta 1</div>
+    <div class="q-text" id="qText"></div>
+    <div class="options" id="optionsContainer"></div>
+    <div class="feedback" id="feedback"></div>
+    <button class="btn-next" id="btnNext" onclick="nextQuestion()">Siguiente pregunta →</button>
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div id="results" class="screen">
+  <div class="result-circle">
+    <div class="big" id="finalScore">0</div>
+    <div class="small">de 15</div>
+  </div>
+  <h2 id="resultTitle">¡Buen trabajo!</h2>
+  <p class="msg" id="resultMsg"></p>
+  <div class="result-grid">
+    <div class="result-stat"><div class="val" id="statCorrect">0</div><div class="lbl">Correctas</div></div>
+    <div class="result-stat"><div class="val" id="statWrong">0</div><div class="lbl">Incorrectas</div></div>
+    <div class="result-stat"><div class="val" id="statPercent">0%</div><div class="lbl">Porcentaje</div></div>
+  </div>
+  <button class="btn-retry" onclick="restartGame()">Volver a intentar</button>
+  <button class="btn-retry" onclick="goIntro()" style="background:rgba(255,255,255,0.2);">Ver introducción</button>
+</div>
+
+<script>
+const questions = [
+  {
+    q: "¿Cuáles son las cuatro fases consecutivas de la biodigestión anaeróbica en orden correcto?",
+    opts: ["Hidrólisis → Acidogénesis → Acetogénesis → Metanogénesis", "Metanogénesis → Hidrólisis → Acidogénesis → Acetogénesis", "Acidogénesis → Hidrólisis → Metanogénesis → Acetogénesis", "Acetogénesis → Metanogénesis → Hidrólisis → Acidogénesis"],
+    correct: 0,
+    exp: "Las cuatro fases ocurren en este orden: primero la hidrólisis descompone moléculas complejas, luego la acidogénesis produce ácidos, la acetogénesis convierte estos ácidos y finalmente la metanogénesis genera el metano."
+  },
+  {
+    q: "¿Cuál es el rango de temperatura mesofílica óptimo para la actividad metanogénica en un biodigestor?",
+    opts: ["10–20 °C", "35–40 °C", "55–65 °C", "70–80 °C"],
+    correct: 1,
+    exp: "El rango mesofílico de 35–40 °C favorece la actividad de las arqueas metanogénicas. Temperaturas fuera de este rango reducen significativamente la producción de biogás."
+  },
+  {
+    q: "¿Cuál es la composición aproximada del biogás producido en un biodigestor?",
+    opts: ["90% metano y 10% CO₂", "50–70% metano y 30–50% CO₂", "20% metano y 80% nitrógeno", "100% metano puro"],
+    correct: 1,
+    exp: "El biogás está compuesto principalmente por 50–70% de metano (CH₄) y 30–50% de dióxido de carbono (CO₂), además de trazas de otros gases como ácido sulfhídrico."
+  },
+  {
+    q: "¿Cuáles gases de efecto invernadero se emiten cuando los residuos agropecuarios son mal manejados?",
+    opts: ["Oxígeno y nitrógeno", "Metano (CH₄) y óxido nitroso (N₂O)", "Dióxido de carbono y ozono", "Hidrógeno y cloro"],
+    correct: 1,
+    exp: "La disposición inadecuada de residuos agropecuarios genera emisiones de metano (CH₄) y óxido nitroso (N₂O), ambos gases con alto potencial de calentamiento global."
+  },
+  {
+    q: "¿Cuál es el rango de pH óptimo para el correcto funcionamiento de un biodigestor?",
+    opts: ["4.0 – 5.5", "6.8 – 7.2", "8.5 – 9.0", "10.0 – 11.0"],
+    correct: 1,
+    exp: "Un pH entre 6.8 y 7.2 (prácticamente neutro) favorece la actividad de las arqueas metanogénicas. pH muy ácido o muy alcalino inhibe el proceso."
+  },
+  {
+    q: "¿Qué tipo de microorganismos son responsables de producir el metano en la fase final de la biodigestión?",
+    opts: ["Bacterias aerobias", "Hongos fermentadores", "Arqueas metanogénicas", "Virus bacteriófagos"],
+    correct: 2,
+    exp: "Las arqueas metanogénicas son los microorganismos que llevan a cabo la metanogénesis, transformando el acetato y el hidrógeno en metano y dióxido de carbono."
+  },
+  {
+    q: "¿Qué es el digestato y cuál es su principal uso?",
+    opts: ["Un gas tóxico que debe eliminarse con cuidado", "El subproducto líquido/sólido rico en nutrientes, usado como biofertilizante", "Un tipo de combustible líquido para vehículos", "Un material para construcción de biodigestores"],
+    correct: 1,
+    exp: "El digestato es el subproducto resultante del proceso de biodigestión. Es rico en nitrógeno, fósforo y potasio en formas biodisponibles, por lo que se usa como biofertilizante en los cultivos."
+  },
+  {
+    q: "¿En qué concentración el biogás forma mezclas explosivas con el aire?",
+    opts: ["1% – 2%", "5% – 15%", "50% – 60%", "80% – 90%"],
+    correct: 1,
+    exp: "El biogás forma mezclas explosivas con el aire cuando su concentración está entre el 5% y el 15%. Por eso es fundamental evitar su acumulación en espacios cerrados y alejarse de fuentes de ignición."
+  },
+  {
+    q: "¿Cuál de los siguientes NO es un tipo de biodigestor mencionado para entornos agropecuarios?",
+    opts: ["Biodigestor de flujo por lotes (batch)", "Biodigestor de flujo continuo", "Biodigestor de flujo semicontinuo", "Biodigestor de flujo supersónico"],
+    correct: 3,
+    exp: "Los tipos de biodigestores adaptados para la agricultura son: de flujo por lotes (batch), de flujo continuo y de flujo semicontinuo. No existe un 'biodigestor de flujo supersónico'."
+  },
+  {
+    q: "¿Cuál es una ventaja del biodigestor tubular de polietileno para agricultores?",
+    opts: ["Produce electricidad en grandes cantidades industriales", "Es una opción económica y viable para la agricultura familiar", "Requiere alta tecnología y personal especializado", "Solo funciona en climas tropicales con más de 40°C"],
+    correct: 1,
+    exp: "El biodigestor tubular de polietileno ha demostrado ser una opción viable y económica para la agricultura familiar, con bajos costos de instalación y mantenimiento relativamente sencillo."
+  },
+  {
+    q: "¿Qué factores socioeconómicos influyen en la adopción de biodigestores en comunidades rurales?",
+    opts: ["Solo el precio del petróleo en el mercado internacional", "Nivel educativo, acceso a asistencia técnica, incentivos institucionales y percepción de beneficios", "Únicamente la disponibilidad de terrenos grandes", "Solo la temperatura del clima local"],
+    correct: 1,
+    exp: "La adopción de biodigestores depende de factores como el nivel educativo de los productores, el acceso a asistencia técnica, los incentivos institucionales y la percepción de beneficios a corto plazo, no solo de factores técnicos."
+  },
+  {
+    q: "¿Qué parámetro operativo indica el tiempo que los sustratos permanecen en el biodigestor?",
+    opts: ["Carga orgánica volumétrica", "Relación carbono-nitrógeno (C/N)", "Tiempo de retención hidráulica (TRH)", "Temperatura de operación"],
+    correct: 2,
+    exp: "El Tiempo de Retención Hidráulica (TRH) indica cuánto tiempo permanecen los sustratos dentro del biodigestor. Es clave para garantizar una degradación completa de la materia orgánica."
+  },
+  {
+    q: "¿Cuál de los siguientes residuos agropecuarios es una fuente adecuada de biomasa para biodigestores?",
+    opts: ["Plásticos agrícolas usados", "Estiércol bovino, porcino y avícola", "Metales oxidados de maquinaria", "Pesticidas caducados"],
+    correct: 1,
+    exp: "El estiércol bovino, porcino y avícola, junto con residuos de cosecha, constituyen fuentes importantes de biomasa para biodigestores. Los materiales no orgánicos como plásticos o metales no son aptos."
+  },
+  {
+    q: "¿Para qué se puede usar el biogás producido en un biodigestor?",
+    opts: ["Solo para cocción de alimentos en la cocina", "Únicamente para vender en el mercado", "Para cocción, calefacción o generación de energía eléctrica", "Solo para iluminación en zonas rurales"],
+    correct: 2,
+    exp: "El biogás puede aprovecharse de múltiples formas: cocción de alimentos, calefacción de espacios y generación de energía eléctrica, contribuyendo a diversificar la matriz energética en comunidades rurales."
+  },
+  {
+    q: "¿Cuál es una medida de seguridad fundamental en el manejo de biodigestores?",
+    opts: ["Acumular el biogás en espacios cerrados para mayor eficiencia", "Revisar periódicamente tuberías, mantener fuentes de ignición alejadas y contar con válvulas de seguridad", "Mezclar el biogás con oxígeno puro antes de usarlo", "Calentar el biodigestor con fuego directo para aumentar producción"],
+    correct: 1,
+    exp: "Las medidas de seguridad incluyen: revisar tuberías y conexiones periódicamente, mantener fuentes de ignición alejadas, evitar acumulación de biogás en espacios cerrados y contar con sistemas de válvulas de seguridad y purga."
+  }
+];
+
+let currentQ = 0;
+let score = 0;
+let answered = false;
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startGame() {
+  currentQ = 0;
+  score = 0;
+  showScreen('game');
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const q = questions[currentQ];
+  answered = false;
+  document.getElementById('qNumber').textContent = 'Pregunta ' + (currentQ + 1);
+  document.getElementById('qText').textContent = q.q;
+  document.getElementById('progressLabel').textContent = 'Pregunta ' + (currentQ + 1) + ' de ' + questions.length;
+  document.getElementById('progressBar').style.width = ((currentQ / questions.length) * 100) + '%';
+  document.getElementById('scoreDisplay').textContent = 'Puntos: ' + score;
+  document.getElementById('feedback').style.display = 'none';
+  document.getElementById('btnNext').style.display = 'none';
+
+  const container = document.getElementById('optionsContainer');
+  container.innerHTML = '';
+  q.opts.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option';
+    btn.textContent = opt;
+    btn.onclick = () => selectAnswer(i);
+    container.appendChild(btn);
+  });
+}
+
+function selectAnswer(idx) {
+  if (answered) return;
+  answered = true;
+  const q = questions[currentQ];
+  const opts = document.querySelectorAll('.option');
+  opts.forEach(o => o.classList.add('disabled'));
+
+  const fb = document.getElementById('feedback');
+  if (idx === q.correct) {
+    opts[idx].classList.add('correct');
+    score++;
+    fb.className = 'feedback correct';
+    fb.innerHTML = '✅ <strong>¡Correcto!</strong> ' + q.exp;
+  } else {
+    opts[idx].classList.add('wrong');
+    opts[q.correct].classList.add('correct');
+    fb.className = 'feedback wrong';
+    fb.innerHTML = '❌ <strong>Incorrecto.</strong> ' + q.exp;
+  }
+  fb.style.display = 'block';
+  document.getElementById('btnNext').style.display = 'inline-block';
+  document.getElementById('scoreDisplay').textContent = 'Puntos: ' + score;
+}
+
+function nextQuestion() {
+  currentQ++;
+  if (currentQ >= questions.length) {
+    showResults();
+  } else {
+    renderQuestion();
+  }
+}
+
+function showResults() {
+  showScreen('results');
+  const pct = Math.round((score / questions.length) * 100);
+  document.getElementById('finalScore').textContent = score;
+  document.getElementById('statCorrect').textContent = score;
+  document.getElementById('statWrong').textContent = questions.length - score;
+  document.getElementById('statPercent').textContent = pct + '%';
+
+  let title, msg;
+  if (pct >= 90) { title = '🏆 ¡Excelente!'; msg = 'Dominas muy bien el tema de biodigestión anaeróbica. ¡Eres un experto!'; }
+  else if (pct >= 70) { title = '🌿 ¡Muy bien!'; msg = 'Tienes un buen conocimiento del tema. Repasa los conceptos donde fallaste.'; }
+  else if (pct >= 50) { title = '📚 Buen intento'; msg = 'Vas por buen camino. Te recomendamos repasar la introducción y volver a intentarlo.'; }
+  else { title = '🔄 Sigue practicando'; msg = 'El tema es complejo pero puedes mejorarlo. Lee la introducción con calma y vuelve a intentarlo.'; }
+
+  document.getElementById('resultTitle').textContent = title;
+  document.getElementById('resultMsg').textContent = msg;
+}
+
+function restartGame() {
+  startGame();
+}
+
+function goIntro() {
+  showScreen('intro');
+}
+</script>
+</body>
+</html>
